@@ -65,11 +65,20 @@ fn example_module_path(name: &str) -> PathBuf {
         assert!(status.success());
     });
 
-    std::env::current_exe()
-        .unwrap()
-        .parent()
-        .and_then(|deps| deps.parent())
-        .unwrap()
-        .join("examples")
-        .join(format!("lib{name}.so"))
+    let exe = std::env::current_exe().unwrap();
+    let target = exe
+        .ancestors()
+        .find(|dir| dir.file_name().is_some_and(|name| name == "target"))
+        .expect("test executable is not inside a target directory");
+    exe.ancestors()
+        .skip(1)
+        .take_while(|dir| *dir != target)
+        .map(|dir| dir.join("examples").join(format!("lib{name}.so")))
+        .find(|path| path.is_file())
+        .unwrap_or_else(|| {
+            panic!(
+                "could not find module {name} in an ancestor of {}",
+                exe.display()
+            )
+        })
 }
